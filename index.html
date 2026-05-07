@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  
+  * { margin:0; padding:0; box-sizing:border-box; }
+  
+  body {
+    background: #0a0010;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Press Start 2P', monospace;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  #gameContainer {
+    position: relative;
+    width: 390px;
+    height: 700px;
+    overflow: hidden;
+    background: #06000f;
+    border: 2px solid #4400aa;
+    box-shadow: 0 0 30px #6600ff44, 0 0 60px #3300aa22;
+  }
+
+  /* ===== BACKGROUND ===== */
+  #bgCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+  }
+
+  /* ===== GAME CANVAS ===== */
+  #gameCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 2;
+    cursor: crosshair;
+  }
+
+  /* ===== UI OVERLAY ===== */
+  #ui {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 72px;
+    background: linear-gradient(to bottom, rgba(0,0,10,0.92) 0%, rgba(0,0,10,0.7) 80%, transparent 100%);
+    z-index: 10;
+    padding: 10px 12px 0;
+    border-bottom: 1px solid #3300aa66;
+  }
+
+  #uiRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .ui-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    color: #00ffcc;
+    text-shadow: 0 0 8px #00ffcc;
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+
+  #scoreBox { min-width: 90px; }
+  #scoreVal {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    color: #00ffcc;
+    text-shadow: 0 0 12px #00ffccaa;
+  }
+
+  #calorieBox { flex: 1; text-align: center; }
+  #calLabel {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 6px;
+    color: #ff6699;
+    text-shadow: 0 0 8px #ff6699;
+    margin-bottom: 4px;
+  }
+  #calBarWrap {
+    position: relative;
+    height: 14px;
+    background: #1a0030;
+    border: 1px solid #aa0055;
+    box-shadow: 0 0 8px #ff006622;
+  }
+  #calBar {
+    height: 100%;
+    background: linear-gradient(90deg, #00ffcc, #00ddaa);
+    transition: width 0.3s, background 0.3s;
+    box-shadow: 0 0 10px #00ffcc88;
+  }
+  #calBar.damaged {
+    background: linear-gradient(90deg, #ff0055, #ff4499) !important;
+    box-shadow: 0 0 14px #ff005588 !important;
+  }
+  #calText {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    color: #fff;
+    text-shadow: 0 0 4px #000;
+    white-space: nowrap;
+  }
+
+  #stageBox { min-width: 72px; text-align: right; }
+  #stageVal {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    color: #ffcc00;
+    text-shadow: 0 0 12px #ffcc0099;
+  }
+
+  /* ===== CROSSHAIR ===== */
+  #crosshair {
+    position: absolute;
+    width: 32px; height: 32px;
+    pointer-events: none;
+    z-index: 15;
+    transform: translate(-50%,-50%);
+    left: 50%; top: 50%;
+  }
+  #crosshair svg { width: 32px; height: 32px; }
+
+  /* ===== OVERLAY SCREENS ===== */
+  .overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,10,0.88);
+  }
+  .overlay h1 {
+    font-family: 'Press Start 2P', monospace;
+    color: #ff2266;
+    font-size: 18px;
+    text-shadow: 0 0 20px #ff2266, 0 0 40px #ff006688;
+    margin-bottom: 20px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .overlay h2 {
+    font-family: 'Press Start 2P', monospace;
+    color: #00ffcc;
+    font-size: 13px;
+    text-shadow: 0 0 14px #00ffcc;
+    margin-bottom: 20px;
+    text-align: center;
+    line-height: 1.8;
+  }
+  .overlay p {
+    font-family: 'Press Start 2P', monospace;
+    color: #aa88ff;
+    font-size: 7px;
+    margin: 6px 0;
+    text-align: center;
+    line-height: 2;
+  }
+  .overlay .btn {
+    margin-top: 24px;
+    padding: 14px 28px;
+    background: transparent;
+    border: 2px solid #00ffcc;
+    color: #00ffcc;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    text-shadow: 0 0 10px #00ffcc;
+    box-shadow: 0 0 16px #00ffcc44;
+    letter-spacing: 2px;
+    animation: btnPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes btnPulse {
+    0%,100% { box-shadow: 0 0 16px #00ffcc44; border-color: #00ffcc; }
+    50% { box-shadow: 0 0 30px #00ffcc99; border-color: #66ffee; }
+  }
+  .score-final {
+    font-family: 'Press Start 2P', monospace;
+    color: #ffcc00;
+    font-size: 11px;
+    text-shadow: 0 0 14px #ffcc00;
+    margin: 8px 0;
+  }
+
+  /* ===== HIT FLASH ===== */
+  #hitFlash {
+    position: absolute;
+    top:0;left:0;right:0;bottom:0;
+    background: rgba(255,0,80,0.0);
+    pointer-events:none;
+    z-index:20;
+    transition: background 0.1s;
+  }
+  #hitFlash.flash { background: rgba(255,0,80,0.35); }
+
+  /* ===== COMBO ===== */
+  #comboDisplay {
+    position: absolute;
+    top: 80px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    color: #ffcc00;
+    text-shadow: 0 0 16px #ffcc00;
+    z-index: 15;
+    opacity: 0;
+    transition: opacity 0.3s;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="bgCanvas" width="390" height="700"></canvas>
+  <canvas id="gameCanvas" width="390" height="700"></canvas>
+  <div id="hitFlash"></div>
+  
+  <!-- UI -->
+  <div id="ui">
+    <div id="uiRow">
+      <div id="scoreBox">
+        <div class="ui-label">SCORE</div>
+        <div id="scoreVal">0</div>
+      </div>
+      <div id="calorieBox">
+        <div id="calLabel">CALORIE LIMIT</div>
+        <div id="calBarWrap">
+          <div id="calBar" style="width:100%"></div>
+          <div id="calText">2000 / 2000</div>
+        </div>
+      </div>
+      <div id="stageBox">
+        <div class="ui-label" style="color:#ffcc00;text-shadow:0 0 8px #ffcc00">STAGE</div>
+        <div id="stageVal">01</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crosshair -->
+  <div id="crosshair">
+    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <line x1="16" y1="2" x2="16" y2="12" stroke="#00ffcc" stroke-width="2"/>
+      <line x1="16" y1="20" x2="16" y2="30" stroke="#00ffcc" stroke-width="2"/>
+      <line x1="2" y1="16" x2="12" y2="16" stroke="#00ffcc" stroke-width="2"/>
+      <line x1="20" y1="16" x2="30" y2="16" stroke="#00ffcc" stroke-width="2"/>
+      <rect x="13" y="13" width="6" height="6" stroke="#00ffcc" stroke-width="1.5" fill="none"/>
+    </svg>
+  </div>
+
+  <div id="comboDisplay"></div>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startScreen">
+    <h1>深夜の<br>食欲との戦い</h1>
+    <h2>MIDNIGHT<br>CALORIE WARS</h2>
+    <p>飛来する食べ物をタップして撃破！</p>
+    <p>食べてしまったらカロリーゲージが減少</p>
+    <p>ゲージが0になるとゲームオーバー</p>
+    <button class="btn" id="startBtn">► START</button>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="overlay" id="gameOverScreen" style="display:none">
+    <h1>GAME<br>OVER</h1>
+    <p>摂取カロリーオーバー！</p>
+    <div class="score-final" id="finalScore">SCORE: 0</div>
+    <button class="btn" id="restartBtn">► RETRY</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+
+const W = 390, H = 700;
+const CX = W/2, CY = H/2;
+
+// ===== GAME STATE =====
+let state = 'start';
+let score = 0;
+let calorie = 2000;
+const MAX_CAL = 2000;
+let stage = 1;
+let frameCount = 0;
+let combo = 0;
+let comboTimer = 0;
+let enemies = [];
+let bullets = [];
+let particles = [];
+let floatingTexts = [];
+let shootCooldown = 0;
+let damagedTimer = 0;
+let stageTimer = 0;
+
+// ===== FOOD TYPES =====
+const FOODS = [
+  { name: 'ラーメン',   emoji: '🍜', cal: 500, color: '#ff6622', glow: '#ff4400', size: 28, score: 100 },
+  { name: 'バーガー',   emoji: '🍔', cal: 450, color: '#ff9933', glow: '#ff6600', size: 26, score: 90 },
+  { name: 'ピザ',      emoji: '🍕', cal: 400, color: '#ff5533', glow: '#ff3300', size: 27, score: 85 },
+  { name: 'チョコ',    emoji: '🍫', cal: 300, color: '#aa5533', glow: '#883311', size: 22, score: 70 },
+  { name: 'ビール',    emoji: '🍺', cal: 200, color: '#ffcc00', glow: '#aa8800', size: 24, score: 60 },
+  { name: 'アイス',    emoji: '🍦', cal: 150, color: '#ccaaff', glow: '#9966ff', size: 22, score: 50 },
+  { name: 'おにぎり',  emoji: '🍙', cal: 160, color: '#ffffff', glow: '#aaaaaa', size: 22, score: 55 },
+  { name: 'スイカ',    emoji: '🍉', cal: 80,  color: '#00cc44', glow: '#009922', size: 22, score: 40 },
+  { name: 'リンゴ',    emoji: '🍎', cal: 60,  color: '#ff2244', glow: '#cc0022', size: 20, score: 35 },
+];
+
+// ===== PIXEL FOOD DRAWING =====
+function drawPixelFood(ctx2, food, x, y, size) {
+  ctx2.save();
+  ctx2.font = `${size}px serif`;
+  ctx2.textAlign = 'center';
+  ctx2.textBaseline = 'middle';
+  // Pixelate effect: draw slightly blocky
+  ctx2.imageSmoothingEnabled = false;
+  // Glow
+  ctx2.shadowColor = food.glow;
+  ctx2.shadowBlur = 18;
+  ctx2.fillText(food.emoji, x, y);
+  ctx2.shadowBlur = 0;
+  ctx2.restore();
+}
+
+// ===== BACKGROUND =====
+let bgBuildings = [];
+let bgNeonSigns = [];
+let bgStars = [];
+
+function initBackground() {
+  bgStars = Array.from({length: 60}, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H * 0.4,
+    s: Math.random() * 2 + 0.5,
+    a: Math.random()
+  }));
+  
+  // Left buildings
+  bgBuildings = [];
+  for(let i = 0; i < 6; i++) {
+    bgBuildings.push({
+      side: 'left',
+      x: i * 50 - 20,
+      w: 45 + Math.random() * 20,
+      h: 200 + Math.random() * 300,
+      color: `hsl(${260 + Math.random()*40}, 60%, ${8 + Math.random()*6}%)`,
+      windows: Array.from({length:20}, () => ({
+        wx: Math.random(),
+        wy: Math.random(),
+        on: Math.random() > 0.4,
+        c: Math.random() > 0.5 ? '#ff66cc' : Math.random() > 0.5 ? '#00ffcc' : '#ffcc33'
+      }))
+    });
+  }
+  for(let i = 0; i < 6; i++) {
+    bgBuildings.push({
+      side: 'right',
+      x: W - i * 50 - 30,
+      w: 45 + Math.random() * 20,
+      h: 200 + Math.random() * 300,
+      color: `hsl(${260 + Math.random()*40}, 60%, ${8 + Math.random()*6}%)`,
+      windows: Array.from({length:20}, () => ({
+        wx: Math.random(),
+        wy: Math.random(),
+        on: Math.random() > 0.4,
+        c: Math.random() > 0.5 ? '#ff66cc' : Math.random() > 0.5 ? '#00ffcc' : '#ffcc33'
+      }))
+    });
+  }
+
+  // Neon signs
+  const signTexts = ['ホテル','夜食','24H','BAR','ラーメン','カラオケ','HOTEL','NEON'];
+  bgNeonSigns = Array.from({length:8}, (_, i) => ({
+    x: i < 4 ? 20 + i * 45 : W - 20 - (i-4) * 45,
+    y: H*0.15 + Math.random() * H * 0.35,
+    text: signTexts[i],
+    color: ['#ff66cc','#00ffcc','#ffcc00','#ff4499','#33ccff','#ff9933'][i%6],
+    scale: 0.7 + Math.random() * 0.5,
+    flicker: Math.random() > 0.7
+  }));
+}
+
+let bgTick = 0;
+function drawBackground() {
+  bgTick++;
+  const bc = bgCtx;
+  bc.clearRect(0, 0, W, H);
+  
+  // Sky gradient
+  const sky = bc.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#03000f');
+  sky.addColorStop(0.4, '#0a0025');
+  sky.addColorStop(1, '#12003a');
+  bc.fillStyle = sky;
+  bc.fillRect(0, 0, W, H);
+  
+  // Stars
+  bgStars.forEach(s => {
+    s.a = 0.4 + 0.6 * Math.abs(Math.sin(bgTick * 0.02 + s.x));
+    bc.globalAlpha = s.a;
+    bc.fillStyle = '#ffffff';
+    bc.fillRect(s.x, s.y, s.s, s.s);
+  });
+  bc.globalAlpha = 1;
+
+  // Perspective road/ground
+  bc.save();
+  const road = bc.createLinearGradient(0, H*0.45, 0, H);
+  road.addColorStop(0, '#0a0030');
+  road.addColorStop(1, '#1a0050');
+  bc.fillStyle = road;
+  bc.beginPath();
+  bc.moveTo(CX-60, H*0.45);
+  bc.lineTo(CX+60, H*0.45);
+  bc.lineTo(W, H);
+  bc.lineTo(0, H);
+  bc.closePath();
+  bc.fill();
+  
+  // Road lines
+  bc.strokeStyle = '#3300aa66';
+  bc.lineWidth = 1;
+  for(let i = 0; i < 8; i++) {
+    const t = i / 7;
+    const y = H * 0.45 + t * H * 0.55;
+    const halfW = 60 + t * (W/2 - 60);
+    bc.beginPath();
+    bc.moveTo(CX - halfW, y);
+    bc.lineTo(CX + halfW, y);
+    bc.stroke();
+  }
+  // Road side lines
+  bc.strokeStyle = '#6600cc44';
+  bc.lineWidth = 1.5;
+  bc.beginPath();
+  bc.moveTo(CX-60, H*0.45);
+  bc.lineTo(0, H);
+  bc.moveTo(CX+60, H*0.45);
+  bc.lineTo(W, H);
+  bc.stroke();
+  bc.restore();
+
+  // Buildings
+  bgBuildings.forEach(b => {
+    const yBot = H * 0.82;
+    const yTop = yBot - b.h;
+    bc.fillStyle = b.color;
+    if(b.side === 'left') {
+      bc.fillRect(b.x, yTop, b.w, b.h);
+      // windows
+      b.windows.forEach(w => {
+        if(w.on) {
+          bc.fillStyle = w.c;
+          bc.globalAlpha = 0.7 + 0.3 * Math.sin(bgTick * 0.05 + w.wx * 10);
+          bc.fillRect(b.x + w.wx * (b.w-6), yTop + w.wy * (b.h-6), 4, 4);
+          bc.globalAlpha = 1;
+        }
+      });
+    } else {
+      bc.fillStyle = b.color;
+      bc.fillRect(b.x - b.w, yTop, b.w, b.h);
+      b.windows.forEach(w => {
+        if(w.on) {
+          bc.fillStyle = w.c;
+          bc.globalAlpha = 0.7 + 0.3 * Math.sin(bgTick * 0.05 + w.wx * 10);
+          bc.fillRect(b.x - b.w + w.wx * (b.w-6), yTop + w.wy * (b.h-6), 4, 4);
+          bc.globalAlpha = 1;
+        }
+      });
+    }
+  });
+
+  // Neon signs
+  bc.save();
+  bgNeonSigns.forEach(s => {
+    const alpha = s.flicker ? (0.7 + 0.3 * Math.sin(bgTick * 0.3 + s.x)) : 1.0;
+    bc.globalAlpha = alpha;
+    bc.font = `bold ${Math.floor(12 * s.scale)}px 'Press Start 2P', monospace`;
+    bc.textAlign = 'center';
+    bc.textBaseline = 'middle';
+    bc.shadowColor = s.color;
+    bc.shadowBlur = 12;
+    bc.fillStyle = s.color;
+    bc.fillText(s.text, s.x, s.y);
+    bc.shadowBlur = 0;
+    bc.globalAlpha = 1;
+  });
+  bc.restore();
+
+  // Horizon glow
+  const hg = bc.createRadialGradient(CX, H*0.44, 0, CX, H*0.44, 200);
+  hg.addColorStop(0, 'rgba(150,0,255,0.18)');
+  hg.addColorStop(1, 'rgba(0,0,0,0)');
+  bc.fillStyle = hg;
+  bc.fillRect(0, H*0.3, W, H*0.3);
+}
+
+// ===== SHIP =====
+function drawShip() {
+  const sx = CX, sy = H - 80;
+  ctx.save();
+  // Glow
+  ctx.shadowColor = '#00ffcc';
+  ctx.shadowBlur = 20;
+  
+  // Wings
+  ctx.fillStyle = '#0a0040';
+  ctx.strokeStyle = '#00ffcc';
+  ctx.lineWidth = 2;
+  // Left wing
+  ctx.beginPath();
+  ctx.moveTo(sx, sy + 10);
+  ctx.lineTo(sx - 60, sy + 40);
+  ctx.lineTo(sx - 40, sy + 20);
+  ctx.lineTo(sx - 15, sy + 15);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // Right wing
+  ctx.beginPath();
+  ctx.moveTo(sx, sy + 10);
+  ctx.lineTo(sx + 60, sy + 40);
+  ctx.lineTo(sx + 40, sy + 20);
+  ctx.lineTo(sx + 15, sy + 15);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // Body
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - 18);
+  ctx.lineTo(sx - 14, sy + 18);
+  ctx.lineTo(sx, sy + 10);
+  ctx.lineTo(sx + 14, sy + 18);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // Cockpit
+  ctx.fillStyle = '#00ffcc44';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy - 4, 7, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Engine glow
+  ctx.shadowColor = '#ff44cc';
+  ctx.shadowBlur = 15;
+  ctx.fillStyle = '#ff44cc';
+  ctx.fillRect(sx - 4, sy + 14, 8, 4);
+  
+  ctx.restore();
+}
+
+// ===== ENEMY =====
+function spawnEnemy() {
+  const food = FOODS[Math.floor(Math.random() * FOODS.length)];
+  // Spawn at varied positions but converge toward center
+  const startX = CX + (Math.random() - 0.5) * 180;
+  const startY = 80 + Math.random() * 60;
+  
+  // Stage multiplier
+  const speedMult = 0.7 + stage * 0.25;
+  
+  enemies.push({
+    food,
+    x: startX,
+    y: startY,
+    startX,
+    startY,
+    targetX: CX + (Math.random() - 0.5) * 40, // converge near center
+    speed: (0.6 + Math.random() * 0.6) * speedMult,
+    scale: 1,
+    wobble: (Math.random() - 0.5) * 0.3,
+    wobbleFreq: 0.02 + Math.random() * 0.02,
+    t: 0,
+    hit: false,
+    opacity: 1
+  });
+}
+
+function updateEnemies() {
+  const shipX = CX, shipY = H - 80;
+  
+  enemies = enemies.filter(e => {
+    if(e.hit) {
+      e.opacity -= 0.1;
+      return e.opacity > 0;
+    }
+    
+    e.t += 1;
+    // Move toward screen center/ship
+    const progress = e.t / 300;
+    e.x = e.startX + (e.targetX - e.startX) * progress;
+    e.x += Math.sin(e.t * e.wobbleFreq) * 8 * (1 - progress * 0.8); // reduce wobble as it approaches
+    e.y += e.speed;
+    e.scale = 0.6 + progress * 0.9; // grow as it gets closer
+    
+    // Reached ship
+    if(e.y > H - 60) {
+      // Damage
+      applyDamage(e.food);
+      return false;
+    }
+    return true;
+  });
+}
+
+function applyDamage(food) {
+  calorie = Math.max(0, calorie - food.cal);
+  damagedTimer = 30;
+  document.getElementById('hitFlash').classList.add('flash');
+  setTimeout(() => document.getElementById('hitFlash').classList.remove('flash'), 200);
+  
+  floatingTexts.push({
+    x: CX + (Math.random()-0.5)*60,
+    y: H - 100,
+    text: `-${food.cal} kcal`,
+    color: '#ff2255',
+    vy: -2,
+    life: 60
+  });
+  
+  combo = 0;
+  updateUI();
+  
+  if(calorie <= 0) gameOver();
+}
+
+// ===== BULLETS =====
+function shoot(tx, ty) {
+  if(shootCooldown > 0) return;
+  shootCooldown = 6;
+  bullets.push({ x: CX, y: H-90, tx, ty, speed: 18, life: 80 });
+  // Sound-like flash effect
+  particles.push(...Array.from({length:3}, () => ({
+    x: CX, y: H-90,
+    vx: (Math.random()-0.5)*3, vy: -(Math.random()*4+2),
+    life: 20, maxLife: 20,
+    color: '#00ffcc', size: 3
+  })));
+}
+
+function updateBullets() {
+  bullets = bullets.filter(b => {
+    b.life--;
+    const dx = b.tx - b.x, dy = b.ty - b.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if(dist < b.speed) { b.life = 0; return false; }
+    b.x += (dx/dist) * b.speed;
+    b.y += (dy/dist) * b.speed;
+    
+    // Check hit
+    for(let i = enemies.length-1; i >= 0; i--) {
+      const e = enemies[i];
+      if(e.hit) continue;
+      const ex = e.x, ey = e.y;
+      if(Math.abs(b.x - ex) < e.scale*20 && Math.abs(b.y - ey) < e.scale*20) {
+        e.hit = true;
+        b.life = 0;
+        score += e.food.score;
+        combo++;
+        comboTimer = 90;
+        
+        // Explosion particles
+        for(let p = 0; p < 12; p++) {
+          const angle = (p/12) * Math.PI * 2;
+          particles.push({
+            x: ex, y: ey,
+            vx: Math.cos(angle) * (2 + Math.random()*4),
+            vy: Math.sin(angle) * (2 + Math.random()*4),
+            life: 30 + Math.random()*20, maxLife: 50,
+            color: e.food.color, size: 4
+          });
+        }
+        floatingTexts.push({
+          x: ex, y: ey - 20,
+          text: `+${e.food.score}`,
+          color: '#ffcc00',
+          vy: -2.5, life: 50
+        });
+        updateUI();
+        return false;
+      }
+    }
+    return b.life > 0;
+  });
+}
+
+function drawBullets() {
+  bullets.forEach(b => {
+    ctx.save();
+    ctx.shadowColor = '#00ffcc';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#00ffcc';
+    ctx.fillRect(b.x-3, b.y-6, 6, 12);
+    ctx.restore();
+  });
+}
+
+// ===== PARTICLES =====
+function updateParticles() {
+  particles = particles.filter(p => {
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.1;
+    p.life--;
+    return p.life > 0;
+  });
+}
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = p.life / p.maxLife;
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
+    ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+    ctx.restore();
+  });
+}
+
+// ===== FLOATING TEXTS =====
+function updateFloatingTexts() {
+  floatingTexts = floatingTexts.filter(t => {
+    t.y += t.vy; t.life--;
+    return t.life > 0;
+  });
+}
+function drawFloatingTexts() {
+  floatingTexts.forEach(t => {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, t.life / 20);
+    ctx.font = "8px 'Press Start 2P'";
+    ctx.fillStyle = t.color;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = t.color;
+    ctx.shadowBlur = 10;
+    ctx.fillText(t.text, t.x, t.y);
+    ctx.restore();
+  });
+}
+
+// ===== SPAWN LOGIC =====
+function getSpawnInterval() {
+  // More enemies as stage goes up
+  const base = 90;
+  return Math.max(18, base - stage * 12);
+}
+
+function getMaxEnemies() {
+  return 2 + Math.floor(stage * 1.5);
+}
+
+// ===== UI =====
+function updateUI() {
+  document.getElementById('scoreVal').textContent = String(score).padStart(6, '0');
+  const pct = Math.max(0, calorie / MAX_CAL * 100);
+  const bar = document.getElementById('calBar');
+  bar.style.width = pct + '%';
+  document.getElementById('calText').textContent = `${calorie} / ${MAX_CAL}`;
+  
+  if(damagedTimer > 0) {
+    bar.classList.add('damaged');
+  } else {
+    bar.classList.remove('damaged');
+  }
+  
+  document.getElementById('stageVal').textContent = String(stage).padStart(2,'0');
+}
+
+// ===== COMBO DISPLAY =====
+function updateComboDisplay() {
+  const el = document.getElementById('comboDisplay');
+  if(combo >= 3 && comboTimer > 0) {
+    el.textContent = `${combo} COMBO!`;
+    el.style.opacity = '1';
+    el.style.color = combo >= 5 ? '#ff44cc' : '#ffcc00';
+    el.style.textShadow = `0 0 20px ${combo >= 5 ? '#ff44cc' : '#ffcc00'}`;
+  } else {
+    el.style.opacity = '0';
+  }
+}
+
+// ===== GAME LOOP =====
+let lastTime = 0;
+function gameLoop(ts) {
+  if(state !== 'playing') return;
+  
+  frameCount++;
+  if(damagedTimer > 0) damagedTimer--;
+  if(shootCooldown > 0) shootCooldown--;
+  if(comboTimer > 0) comboTimer--;
+  
+  // Stage progression: every 20 seconds
+  stageTimer++;
+  if(stageTimer >= 1200) { // 60fps * 20s
+    stageTimer = 0;
+    stage = Math.min(stage + 1, 9);
+    updateUI();
+  }
+  
+  // Spawn
+  if(frameCount % getSpawnInterval() === 0 && enemies.length < getMaxEnemies()) {
+    spawnEnemy();
+    // At high stages, spawn extra
+    if(stage >= 4 && Math.random() < 0.4) spawnEnemy();
+    if(stage >= 7 && Math.random() < 0.3) spawnEnemy();
+  }
+  
+  updateEnemies();
+  updateBullets();
+  updateParticles();
+  updateFloatingTexts();
+  updateComboDisplay();
+  
+  // Draw
+  ctx.clearRect(0, 0, W, H);
+  
+  drawBackground();
+  
+  // Draw enemies
+  enemies.forEach(e => {
+    if(e.hit && e.opacity < 0) return;
+    ctx.save();
+    ctx.globalAlpha = e.hit ? e.opacity : 1;
+    drawPixelFood(ctx, e.food, e.x, e.y, e.food.size * e.scale * 1.5);
+    // Calorie label under food
+    if(!e.hit) {
+      ctx.font = "6px 'Press Start 2P'";
+      ctx.textAlign = 'center';
+      ctx.fillStyle = e.food.color;
+      ctx.shadowColor = e.food.glow;
+      ctx.shadowBlur = 8;
+      ctx.fillText(`${e.food.cal}kcal`, e.x, e.y + e.food.size * e.scale + 8);
+    }
+    ctx.restore();
+  });
+  
+  drawBullets();
+  drawParticles();
+  drawFloatingTexts();
+  drawShip();
+  
+  if(damagedTimer > 0) updateUI();
+  
+  requestAnimationFrame(gameLoop);
+}
+
+// ===== INPUT =====
+function handleTap(x, y) {
+  if(state !== 'playing') return;
+  shoot(x, y);
+}
+
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  handleTap((e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY);
+});
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  Array.from(e.changedTouches).forEach(t => {
+    handleTap((t.clientX - rect.left) * scaleX, (t.clientY - rect.top) * scaleY);
+  });
+}, {passive: false});
+
+// Crosshair follows mouse
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const ch = document.getElementById('crosshair');
+  ch.style.left = (e.clientX - rect.left) * scaleX + 'px';
+  ch.style.top = (e.clientY - rect.top) * scaleY + 'px';
+});
+
+// ===== START / GAME OVER =====
+function startGame() {
+  state = 'playing';
+  score = 0; calorie = MAX_CAL; stage = 1;
+  frameCount = 0; combo = 0; comboTimer = 0; stageTimer = 0;
+  enemies = []; bullets = []; particles = []; floatingTexts = [];
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('gameOverScreen').style.display = 'none';
+  updateUI();
+  requestAnimationFrame(gameLoop);
+}
+
+function gameOver() {
+  state = 'gameover';
+  document.getElementById('finalScore').textContent = `SCORE: ${String(score).padStart(6,'0')}`;
+  document.getElementById('gameOverScreen').style.display = 'flex';
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+
+// ===== INIT =====
+initBackground();
+drawBackground();
+
+// Animate background even on start screen
+(function bgLoop() {
+  if(state !== 'playing') drawBackground();
+  requestAnimationFrame(bgLoop);
+})();
+</script>
+</body>
+</html>
